@@ -8,6 +8,11 @@ namespace Infrastructure.Persistence.Seed.Seeds;
 
 public sealed class PermissionsSeed : IDataSeed
 {
+    private const string UsersModule = "Users";
+    private const string RolesModule = "Roles";
+    private const string OnboardingModule = "Onboarding";
+    private const string TenantsModule = "Tenants";
+
     public const string Id = "20260706000001_Permissions";
 
     private static readonly (string Name, string Module, string Description, SystemRole RequiredSystemRole)[] Definitions =
@@ -19,33 +24,33 @@ public sealed class PermissionsSeed : IDataSeed
         (PermissionNames.FilesUpload,    "Files",     "Upload files",                           SystemRole.TenantUser),
 
         // TenantAdmin — tenant management permissions
-        (PermissionNames.UsersCreate,          "Users",      "Create users",                            SystemRole.TenantAdmin),
-        (PermissionNames.UsersList,            "Users",      "List all users",                          SystemRole.TenantAdmin),
-        (PermissionNames.UsersView,            "Users",      "View user details",                       SystemRole.TenantAdmin),
-        (PermissionNames.UsersEdit,            "Users",      "Edit users",                              SystemRole.TenantAdmin),
-        (PermissionNames.UsersDelete,          "Users",      "Delete users",                            SystemRole.TenantAdmin),
-        (PermissionNames.RolesCreate,          "Roles",      "Create roles",                            SystemRole.TenantAdmin),
-        (PermissionNames.RolesList,            "Roles",      "List all roles",                          SystemRole.TenantAdmin),
-        (PermissionNames.RolesView,            "Roles",      "View role details",                       SystemRole.TenantAdmin),
-        (PermissionNames.RolesEdit,            "Roles",      "Edit roles",                              SystemRole.TenantAdmin),
-        (PermissionNames.RolesDelete,          "Roles",      "Delete roles",                            SystemRole.TenantAdmin),
+        (PermissionNames.UsersCreate,          UsersModule,      "Create users",                            SystemRole.TenantAdmin),
+        (PermissionNames.UsersList,            UsersModule,      "List all users",                          SystemRole.TenantAdmin),
+        (PermissionNames.UsersView,            UsersModule,      "View user details",                       SystemRole.TenantAdmin),
+        (PermissionNames.UsersEdit,            UsersModule,      "Edit users",                              SystemRole.TenantAdmin),
+        (PermissionNames.UsersDelete,          UsersModule,      "Delete users",                            SystemRole.TenantAdmin),
+        (PermissionNames.RolesCreate,          RolesModule,      "Create roles",                            SystemRole.TenantAdmin),
+        (PermissionNames.RolesList,            RolesModule,      "List all roles",                          SystemRole.TenantAdmin),
+        (PermissionNames.RolesView,            RolesModule,      "View role details",                       SystemRole.TenantAdmin),
+        (PermissionNames.RolesEdit,            RolesModule,      "Edit roles",                              SystemRole.TenantAdmin),
+        (PermissionNames.RolesDelete,          RolesModule,      "Delete roles",                            SystemRole.TenantAdmin),
         (PermissionNames.FilesDelete,          "Files",      "Delete files",                            SystemRole.TenantAdmin),
-        (PermissionNames.OnboardingCreate,     "Onboarding", "Create users via direct onboarding flow", SystemRole.TenantAdmin),
-        (PermissionNames.OnboardingInvite,     "Onboarding", "Send invitation emails to new users",     SystemRole.TenantAdmin),
-        (PermissionNames.OnboardingResend,     "Onboarding", "Resend onboarding or setup emails",       SystemRole.TenantAdmin),
-        (PermissionNames.OnboardingRevoke,     "Onboarding", "Revoke pending invitations",              SystemRole.TenantAdmin),
-        (PermissionNames.OnboardingActivate,   "Onboarding", "Activate user accounts",                  SystemRole.TenantAdmin),
-        (PermissionNames.OnboardingDeactivate, "Onboarding", "Deactivate user accounts",                SystemRole.TenantAdmin),
+        (PermissionNames.OnboardingCreate,     OnboardingModule, "Create users via direct onboarding flow", SystemRole.TenantAdmin),
+        (PermissionNames.OnboardingInvite,     OnboardingModule, "Send invitation emails to new users",     SystemRole.TenantAdmin),
+        (PermissionNames.OnboardingResend,     OnboardingModule, "Resend onboarding or setup emails",       SystemRole.TenantAdmin),
+        (PermissionNames.OnboardingRevoke,     OnboardingModule, "Revoke pending invitations",              SystemRole.TenantAdmin),
+        (PermissionNames.OnboardingActivate,   OnboardingModule, "Activate user accounts",                  SystemRole.TenantAdmin),
+        (PermissionNames.OnboardingDeactivate, OnboardingModule, "Deactivate user accounts",                SystemRole.TenantAdmin),
 
         // TenantAdmin — email broadcast
         (PermissionNames.EmailsSend, "Emails", "Send email broadcasts to tenant users", SystemRole.TenantAdmin),
 
         // SystemAdmin — platform-level permissions
-        (PermissionNames.TenantsCreate,     "Tenants",       "Create tenants",                   SystemRole.SystemAdmin),
-        (PermissionNames.TenantsList,       "Tenants",       "List all tenants",                 SystemRole.SystemAdmin),
-        (PermissionNames.TenantsView,       "Tenants",       "View tenant details",              SystemRole.SystemAdmin),
-        (PermissionNames.TenantsEdit,       "Tenants",       "Edit tenants",                     SystemRole.SystemAdmin),
-        (PermissionNames.TenantsDelete,     "Tenants",       "Delete tenants",                   SystemRole.SystemAdmin),
+        (PermissionNames.TenantsCreate,     TenantsModule,       "Create tenants",                   SystemRole.SystemAdmin),
+        (PermissionNames.TenantsList,       TenantsModule,       "List all tenants",                 SystemRole.SystemAdmin),
+        (PermissionNames.TenantsView,       TenantsModule,       "View tenant details",              SystemRole.SystemAdmin),
+        (PermissionNames.TenantsEdit,       TenantsModule,       "Edit tenants",                     SystemRole.SystemAdmin),
+        (PermissionNames.TenantsDelete,     TenantsModule,       "Delete tenants",                   SystemRole.SystemAdmin),
         (PermissionNames.SubscriptionsView, "Subscriptions", "View subscription plans",          SystemRole.SystemAdmin),
         (PermissionNames.SubscriptionsEdit, "Subscriptions", "Change tenant subscription plan",  SystemRole.SystemAdmin),
     ];

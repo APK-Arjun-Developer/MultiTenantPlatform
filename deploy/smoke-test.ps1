@@ -136,7 +136,7 @@ $staticSiteUp = $false
             }
         }
         catch {
-            # ignore
+            Write-Verbose "Static site probe failed on attempt $attempt."
         }
     }
 

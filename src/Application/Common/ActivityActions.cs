@@ -2,6 +2,9 @@ namespace Application.Common;
 
 public static class ActivityActions
 {
+    private const string UpdatedAction = "Updated";
+    private const string DeletedAction = "Deleted";
+
     public static class Auth
     {
         public const string Login = "Login";
@@ -16,28 +19,28 @@ public static class ActivityActions
     public static class Users
     {
         public const string Created = "Created";
-        public const string Updated = "Updated";
-        public const string Deleted = "Deleted";
+        public const string Updated = UpdatedAction;
+        public const string Deleted = DeletedAction;
     }
 
     public static class Roles
     {
         public const string Created = "Created";
-        public const string Updated = "Updated";
-        public const string Deleted = "Deleted";
+        public const string Updated = UpdatedAction;
+        public const string Deleted = DeletedAction;
     }
 
     public static class Tenants
     {
         public const string Onboarded = "Onboarded";
-        public const string Updated = "Updated";
-        public const string Deleted = "Deleted";
+        public const string Updated = UpdatedAction;
+        public const string Deleted = DeletedAction;
     }
 
     public static class Files
     {
         public const string Uploaded = "Uploaded";
-        public const string Deleted = "Deleted";
+        public const string Deleted = DeletedAction;
     }
 
     public static class Subscriptions
@@ -47,7 +50,7 @@ public static class ActivityActions
 
     public static class TenantConfig
     {
-        public const string Updated = "Updated";
+        public const string Updated = UpdatedAction;
     }
 
     public static class Emails

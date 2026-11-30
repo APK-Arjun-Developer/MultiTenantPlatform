@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Application.Common;
 using Application.DTOs.ActivityLogs;
 using Application.DTOs.Common;
@@ -26,6 +26,8 @@ namespace Infrastructure.Invitations;
 
 public class InvitationService : TenantScopedService, IInvitationService
 {
+    private const string InvitationNotFoundMessage = "Invitation not found.";
+
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IIdentityRoleService _identityRoleService;
@@ -299,7 +301,7 @@ public class InvitationService : TenantScopedService, IInvitationService
     {
         var invitation = await _context.Invitations
             .FirstOrDefaultAsync(i => i.Id == invitationId, cancellationToken)
-            ?? throw new NotFoundException("Invitation not found.");
+            ?? throw new NotFoundException(InvitationNotFoundMessage);
 
         if (!IsSystemAdmin())
         {
@@ -341,7 +343,7 @@ public class InvitationService : TenantScopedService, IInvitationService
     {
         var invitation = await _context.Invitations
             .FirstOrDefaultAsync(i => i.Id == invitationId, cancellationToken)
-            ?? throw new NotFoundException("Invitation not found.");
+            ?? throw new NotFoundException(InvitationNotFoundMessage);
 
         if (!IsSystemAdmin())
         {
@@ -422,7 +424,7 @@ public class InvitationService : TenantScopedService, IInvitationService
 
         if (invitation == null)
         {
-            return InvalidInvitationResponse("Invitation not found.");
+            return InvalidInvitationResponse(InvitationNotFoundMessage);
         }
 
         if (invitation.IsRevoked)
@@ -628,7 +630,7 @@ public class InvitationService : TenantScopedService, IInvitationService
         CancellationToken cancellationToken = default)
     {
         var invitation = await FindInvitationByTokenAsync(request.Token, cancellationToken)
-            ?? throw new NotFoundException("Invitation not found.");
+            ?? throw new NotFoundException(InvitationNotFoundMessage);
 
         if (invitation.InvitationType != InvitationType.NewTenant)
         {
@@ -771,7 +773,7 @@ public class InvitationService : TenantScopedService, IInvitationService
         CancellationToken cancellationToken)
     {
         var invitation = await FindInvitationByTokenAsync(rawToken, cancellationToken)
-            ?? throw new NotFoundException("Invitation not found.");
+            ?? throw new NotFoundException(InvitationNotFoundMessage);
 
         if (invitation.InvitationType != expectedType)
         {

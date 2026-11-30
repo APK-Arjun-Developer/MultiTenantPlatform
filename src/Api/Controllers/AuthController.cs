@@ -14,6 +14,8 @@ namespace Api.Controllers;
 [Route("api/v1/auth")]
 public class AuthController : ApiControllerBase
 {
+    private const string RefreshTokenCookieName = "refresh_token";
+
     private readonly IAuthService _authService;
     private readonly IPasswordResetService _passwordResetService;
     private readonly IEmailVerificationService _emailVerificationService;
@@ -57,7 +59,7 @@ public class AuthController : ApiControllerBase
     [EnableRateLimiting("auth")]
     public async Task<IActionResult> Refresh()
     {
-        var refreshToken = Request.Cookies["refresh_token"];
+        var refreshToken = Request.Cookies[RefreshTokenCookieName];
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
             return Unauthorized(new { message = "Refresh token cookie is missing." });
@@ -73,10 +75,10 @@ public class AuthController : ApiControllerBase
     [Authorize]
     public async Task<IActionResult> Logout()
     {
-        var refreshToken = Request.Cookies["refresh_token"];
+        var refreshToken = Request.Cookies[RefreshTokenCookieName];
         await _authService.LogoutAsync(refreshToken, GetClientIp());
         Response.Cookies.Delete("access_token");
-        Response.Cookies.Delete("refresh_token");
+        Response.Cookies.Delete(RefreshTokenCookieName);
         return OkEnvelope("Logged out.");
     }
 
@@ -153,7 +155,7 @@ public class AuthController : ApiControllerBase
 
     private void SetRefreshTokenCookie(string token)
     {
-        Response.Cookies.Append("refresh_token", token, new CookieOptions
+        Response.Cookies.Append(RefreshTokenCookieName, token, new CookieOptions
         {
             HttpOnly = true,
             Secure = HttpContext.Request.IsHttps,

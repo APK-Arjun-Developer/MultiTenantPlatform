@@ -1,4 +1,4 @@
-﻿using Application.Common;
+using Application.Common;
 using Application.DTOs.ActivityLogs;
 using Application.DTOs.Common;
 using Application.DTOs.Users;
@@ -27,6 +27,9 @@ namespace Infrastructure.Users;
 
 public class UserManagementService : TenantScopedService, IUserManagementService
 {
+    private const string UserNotFoundMessage = "User not found.";
+    private const string FullNameSortField = "fullname";
+
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
@@ -194,28 +197,14 @@ public class UserManagementService : TenantScopedService, IUserManagementService
                      && u.TenantId == tenantId
                      && u.SystemRole == SystemRole.TenantUser);
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(u =>
-                u.FullName.Contains(search) || u.Email!.Contains(search));
-        }
-
-        if (isActive.HasValue)
-        {
-            query = query.Where(u => u.IsActive == isActive.Value);
-        }
-
-        if (createdVia.HasValue)
-        {
-            query = query.Where(u => u.CreatedVia == createdVia.Value);
-        }
+        query = FilterUsers(query, search, isActive, createdVia);
 
         var totalCount = await query.CountAsync();
 
         query = (sortBy?.ToLowerInvariant(), sortOrder?.ToLowerInvariant()) switch
         {
-            ("fullname", "desc") => query.OrderByDescending(u => u.FullName),
-            ("fullname", _) => query.OrderBy(u => u.FullName),
+            (FullNameSortField, "desc") => query.OrderByDescending(u => u.FullName),
+            (FullNameSortField, _) => query.OrderBy(u => u.FullName),
             ("email", "desc") => query.OrderByDescending(u => u.Email),
             ("lastloginat", "desc") => query.OrderByDescending(u => u.LastLoginAt),
             ("lastloginat", _) => query.OrderBy(u => u.LastLoginAt),
@@ -231,18 +220,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         var userIds = users.Select(u => u.Id).ToList();
         var tenantIds = users.Select(u => u.TenantId).Distinct().ToList();
 
-        var userRoles = await _context.Set<IdentityUserRole<Guid>>()
-            .AsNoTracking()
-            .Where(ur => userIds.Contains(ur.UserId))
-            .Join(_context.Roles.AsNoTracking(),
-                ur => ur.RoleId,
-                r => r.Id,
-                (ur, r) => new { ur.UserId, r.Name })
-            .ToListAsync();
-
-        var rolesByUser = userRoles
-            .GroupBy(x => x.UserId)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Name!).ToList());
+        var rolesByUser = await LoadRolesByUserAsync(userIds);
 
         Dictionary<Guid, Domain.Entities.Tenant> tenantsById = [];
         Dictionary<Guid, Address> tenantAddressesById = [];
@@ -300,7 +278,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
 
         var user = await _userManager.Users
             .FirstOrDefaultAsync(u => u.Id == id && u.TenantId == tenantId)
-            ?? throw new NotFoundException("User not found.");
+            ?? throw new NotFoundException(UserNotFoundMessage);
 
         UserTenantDetails? tenantDetails = null;
 
@@ -353,7 +331,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
     public async Task<UserResponse> UpdateUserAsync(UpdateUserRequest request)
     {
         var user = await FindManagedUserAsync(request.Email)
-            ?? throw new NotFoundException("User not found.");
+            ?? throw new NotFoundException(UserNotFoundMessage);
 
         user.FullName = request.FullName;
         user.UpdatedAt = DateTime.UtcNow;
@@ -471,7 +449,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         var currentUserId = RequireUserId();
 
         var user = await FindManagedUserAsync(request.Email)
-            ?? throw new NotFoundException("User not found.");
+            ?? throw new NotFoundException(UserNotFoundMessage);
 
         if (user.Id == currentUserId)
         {
@@ -524,28 +502,14 @@ public class UserManagementService : TenantScopedService, IUserManagementService
             query = query.Where(u => u.TenantId == tenantId.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(u =>
-                u.FullName.Contains(search) || u.Email!.Contains(search));
-        }
-
-        if (isActive.HasValue)
-        {
-            query = query.Where(u => u.IsActive == isActive.Value);
-        }
-
-        if (createdVia.HasValue)
-        {
-            query = query.Where(u => u.CreatedVia == createdVia.Value);
-        }
+        query = FilterUsers(query, search, isActive, createdVia);
 
         var totalCount = await query.CountAsync();
 
         query = (sortBy?.ToLowerInvariant(), sortOrder?.ToLowerInvariant()) switch
         {
-            ("fullname", "desc") => query.OrderByDescending(u => u.FullName),
-            ("fullname", _) => query.OrderBy(u => u.FullName),
+            (FullNameSortField, "desc") => query.OrderByDescending(u => u.FullName),
+            (FullNameSortField, _) => query.OrderBy(u => u.FullName),
             _ => query.OrderBy(u => u.Email),
         };
 
@@ -557,16 +521,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         var userIds = users.Select(u => u.Id).ToList();
         var tenantIds = users.Select(u => u.TenantId).Distinct().ToList();
 
-        var userRoles = await _context.Set<IdentityUserRole<Guid>>()
-            .AsNoTracking()
-            .Where(ur => userIds.Contains(ur.UserId))
-            .Join(_context.Roles.AsNoTracking(), ur => ur.RoleId, r => r.Id,
-                (ur, r) => new { ur.UserId, r.Name })
-            .ToListAsync();
-
-        var rolesByUser = userRoles
-            .GroupBy(x => x.UserId)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Name!).ToList());
+        var rolesByUser = await LoadRolesByUserAsync(userIds);
 
         var tenantsById = await _context.Tenants
             .IgnoreQueryFilters()
@@ -606,6 +561,47 @@ public class UserManagementService : TenantScopedService, IUserManagementService
             PageSize = pageSize,
             TotalCount = totalCount,
         };
+    }
+
+    private static IQueryable<ApplicationUser> FilterUsers(
+        IQueryable<ApplicationUser> query,
+        string? search,
+        bool? isActive,
+        CreatedVia? createdVia)
+    {
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(u =>
+                u.FullName.Contains(search) || u.Email!.Contains(search));
+        }
+
+        if (isActive.HasValue)
+        {
+            query = query.Where(u => u.IsActive == isActive.Value);
+        }
+
+        if (createdVia.HasValue)
+        {
+            query = query.Where(u => u.CreatedVia == createdVia.Value);
+        }
+
+        return query;
+    }
+
+    private async Task<Dictionary<Guid, List<string>>> LoadRolesByUserAsync(List<Guid> userIds)
+    {
+        var userRoles = await _context.Set<IdentityUserRole<Guid>>()
+            .AsNoTracking()
+            .Where(ur => userIds.Contains(ur.UserId))
+            .Join(_context.Roles.AsNoTracking(),
+                ur => ur.RoleId,
+                r => r.Id,
+                (ur, r) => new { ur.UserId, r.Name })
+            .ToListAsync();
+
+        return userRoles
+            .GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Name!).ToList());
     }
 
     public async Task<UserResponse> GetTenantAdminByIdAsync(Guid id)
@@ -797,7 +793,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         var user = await _userManager.Users
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null)
-            ?? throw new NotFoundException("User not found.");
+            ?? throw new NotFoundException(UserNotFoundMessage);
 
         var previousFileId = user.ProfileFileId;
         var uploaded = await _fileService.UploadAsync(file);
@@ -822,7 +818,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         var user = await _userManager.Users
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null)
-            ?? throw new NotFoundException("User not found.");
+            ?? throw new NotFoundException(UserNotFoundMessage);
 
         if (user.ProfileFileId.HasValue)
         {
@@ -874,7 +870,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
     private async Task<ApplicationUser> GetCurrentUserEntityAsync()
     {
         return await _userManager.FindByIdAsync(RequireUserId().ToString())
-            ?? throw new NotFoundException("User not found.");
+            ?? throw new NotFoundException(UserNotFoundMessage);
     }
 
     /// <summary>

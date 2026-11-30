@@ -1,4 +1,4 @@
-﻿using Application.Common;
+using Application.Common;
 using Application.DTOs.ActivityLogs;
 using Application.DTOs.Common;
 using Application.DTOs.Subscription;
@@ -30,6 +30,8 @@ namespace Infrastructure.Tenant;
 
 public class TenantService : TenantScopedService, ITenantService
 {
+    private const string TenantNotFoundMessage = "Tenant not found.";
+
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IActivityLogService _activityLogService;
@@ -187,12 +189,12 @@ public class TenantService : TenantScopedService, ITenantService
     {
         return await _cache.GetOrCreateAsync(
             CacheKeys.TenantDetail(tenantId),
-            async _ =>
+            async cancellationToken =>
             {
                 var tenant = await _context.Tenants
                     .IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-                    ?? throw new NotFoundException("Tenant not found.");
+                    .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null, cancellationToken)
+                    ?? throw new NotFoundException(TenantNotFoundMessage);
 
                 var address = await AddressHelper.GetTenantAddressAsync(_context, tenantId);
 
@@ -204,7 +206,7 @@ public class TenantService : TenantScopedService, ITenantService
                                 && u.DeletedAt == null)
                     .OrderBy(u => u.CreatedAt)
                     .Select(u => u.Email)
-                    .FirstOrDefaultAsync();
+                    .FirstOrDefaultAsync(cancellationToken);
 
                 return MapToResponse(tenant, address, adminEmail);
             },
@@ -221,7 +223,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         tenant.Name = request.Name;
         tenant.IsActive = request.IsActive;
@@ -262,7 +264,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         await AddressHelper.ApplyTenantAddressUpdateAsync(
             _context, tenant, request.Address, request.ClearAddress);
@@ -285,7 +287,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         tenant.Name = request.Name;
         tenant.UpdatedAt = DateTime.UtcNow;
@@ -328,7 +330,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == request.Id && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         tenant.MarkDeleted();
 
@@ -537,7 +539,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         var previousFileId = tenant.ProfileFileId;
         var uploaded = await _fileService.UploadAsync(file);
@@ -567,7 +569,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         if (tenant.ProfileFileId.HasValue)
         {
@@ -590,7 +592,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         var previousFileId = tenant.ProfileFileId;
         var uploaded = await _fileService.UploadAsync(file);
@@ -618,7 +620,7 @@ public class TenantService : TenantScopedService, ITenantService
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException("Tenant not found.");
+            ?? throw new NotFoundException(TenantNotFoundMessage);
 
         if (tenant.ProfileFileId.HasValue)
         {

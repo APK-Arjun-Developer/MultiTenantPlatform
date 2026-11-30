@@ -15,8 +15,8 @@ public class UpdateTenantSettingsRequestValidator : AbstractValidator<UpdateTena
             .NotEqual(Guid.Empty)
             .When(x => x.ProfileFileId.HasValue);
 
-        RuleFor(x => x.Address)
-            .SetValidator(new AddressRequestValidator()!)
+        RuleFor(x => x.Address!)
+            .SetValidator(new AddressRequestValidator())
             .When(x => x.Address != null);
     }
 }
