@@ -3,12 +3,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Infrastructure.Email;
 
-/// <summary>
-/// No-op email service that logs outgoing messages to Serilog.
-/// Used in Development so developers can click URLs from logs without needing an SMTP server.
-/// Replace with SmtpEmailService (or a provider SDK) in Production via DI.
-/// </summary>
-public sealed class StubEmailService : IEmailService
+/// <summary>Suppresses outbound email outside Production.</summary>
+public sealed partial class StubEmailService : IEmailService
 {
     private readonly ILogger<StubEmailService> _logger;
 
@@ -19,101 +15,50 @@ public sealed class StubEmailService : IEmailService
 
     public Task SendAccountSetupEmailAsync(
         string toEmail, string fullName, string setupUrl,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] AccountSetup → {Email} ({FullName}): {Url}",
-            toEmail, fullName, setupUrl);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("AccountSetup");
 
     public Task SendWelcomeEmailAsync(
         string toEmail, string fullName, string loginUrl,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] Welcome → {Email} ({FullName}): {Url}",
-            toEmail, fullName, loginUrl);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("Welcome");
 
     public Task SendTenantAdminInvitationAsync(
         string toEmail, string invitationUrl, string tenantName,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] TenantAdminInvitation → {Email} (tenant: {Tenant}): {Url}",
-            toEmail, tenantName, invitationUrl);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("TenantAdminInvitation");
 
     public Task SendTenantUserInvitationAsync(
         string toEmail, string invitationUrl, string tenantName,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] TenantUserInvitation → {Email} (tenant: {Tenant}): {Url}",
-            toEmail, tenantName, invitationUrl);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("TenantUserInvitation");
 
     public Task SendNewTenantInvitationAsync(
         string toEmail, string invitationUrl,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] NewTenantInvitation → {Email}: {Url}",
-            toEmail, invitationUrl);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("NewTenantInvitation");
 
     public Task SendAccountActivationEmailAsync(
         string toEmail, string fullName, string loginUrl,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] AccountActivated → {Email} ({FullName}): {Url}",
-            toEmail, fullName, loginUrl);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("AccountActivated");
 
     public Task SendAccountDeactivationEmailAsync(
         string toEmail, string fullName,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] AccountDeactivated → {Email} ({FullName})",
-            toEmail, fullName);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("AccountDeactivated");
 
     public Task SendPasswordResetEmailAsync(
         string toEmail, string fullName, string resetUrl,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] PasswordReset → {Email} ({FullName}): {Url}",
-            toEmail, fullName, resetUrl);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("PasswordReset");
 
     public Task SendEmailVerificationOtpAsync(
         string toEmail, string fullName, string otp,
-        CancellationToken cancellationToken = default)
-    {
-        _logger.LogInformation(
-            "[STUB EMAIL] EmailVerificationOtp → {Email} ({FullName}): OTP={Otp}",
-            toEmail, fullName, otp);
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => Suppress("EmailVerificationOtp");
 
     public Task SendCustomEmailAsync(
         string toEmail, string subject, string htmlBody,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => Suppress("Broadcast");
+
+    private Task Suppress(string messageType)
     {
-        _logger.LogInformation(
-            "[STUB EMAIL] Broadcast → {Email}: Subject={Subject}",
-            toEmail, subject);
+        LogSuppressed(_logger, messageType);
         return Task.CompletedTask;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Email delivery suppressed outside Production for {MessageType}.")]
+    private static partial void LogSuppressed(ILogger logger, string messageType);
 }
