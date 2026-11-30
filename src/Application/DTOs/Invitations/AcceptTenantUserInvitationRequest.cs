@@ -6,7 +6,7 @@ namespace Application.DTOs.Invitations;
 /// Completes a TenantUser invitation. Invited user supplies basic profile +
 /// a password.
 /// </summary>
-public class AcceptTenantUserInvitationRequest
+public class AcceptTenantUserInvitationRequest : IInvitationAcceptanceRequest
 {
     public string Token { get; set; } = default!;
 

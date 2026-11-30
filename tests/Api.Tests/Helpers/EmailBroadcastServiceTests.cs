@@ -7,6 +7,7 @@ using Infrastructure.Emails;
 using Infrastructure.Identity.Entities;
 using Infrastructure.Persistence.Contexts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Api.Tests.Helpers;
@@ -91,6 +92,37 @@ public class EmailBroadcastServiceTests
         email.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task Broadcast_WhenDeliveryFails_LogsFailureAndCompletesBackgroundWork()
+    {
+        var tenantId = Guid.NewGuid();
+        var tenant = new Mock<ICurrentTenantService>();
+        tenant.SetupGet(service => service.IsSystemAdmin).Returns(true);
+        tenant.SetupGet(service => service.UserId).Returns(Guid.NewGuid());
+        await using var context = CreateContext(tenant.Object);
+        context.Users.Add(CreateUser(Guid.NewGuid(), tenantId, "delivery-fails@example.test"));
+        await context.SaveChangesAsync();
+
+        var email = new Mock<IEmailService>();
+        email.Setup(service => service.SendCustomEmailAsync(
+                "delivery-fails@example.test", "Notice", "body", CancellationToken.None))
+            .Returns(Task.FromException(new IOException("SMTP unavailable")));
+        var logger = new RecordingLogger<EmailBroadcastService>();
+        var service = new EmailBroadcastService(context, tenant.Object, email.Object,
+            Mock.Of<IActivityLogService>(), logger);
+
+        var response = await service.BroadcastAsync(new SendEmailBroadcastRequest
+        {
+            Subject = "Notice", HtmlBody = "body", TargetType = BroadcastTarget.AllTenants,
+        });
+        await logger.BroadcastCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(1, response.RecipientCount);
+        Assert.Contains(logger.Messages, message => message.Contains("Broadcast email failed", StringComparison.Ordinal));
+        Assert.Contains(logger.Messages, message => message.Contains("Sent=0 Failed=1", StringComparison.Ordinal));
+        email.VerifyAll();
+    }
+
     private static ApplicationDbContext CreateContext(ICurrentTenantService tenant)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -115,4 +147,23 @@ public class EmailBroadcastServiceTests
             EmailConfirmed = confirmed,
             IsActive = active,
         };
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = [];
+        public TaskCompletionSource BroadcastCompleted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
+            Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var message = formatter(state, exception);
+            Messages.Add(message);
+            if (message.Contains("Email broadcast complete", StringComparison.Ordinal))
+                BroadcastCompleted.TrySetResult();
+        }
+    }
 }

@@ -1,5 +1,12 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
+using Domain.Enums;
+using Infrastructure.Identity.Entities;
+using Infrastructure.Persistence.Contexts;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests.IntegrationTests;
 
@@ -66,6 +73,58 @@ public class MiddlewareIntegrationTests : IntegrationTestBase
         var response = await Client.GetAsync("/api/v1/auth/me");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task InactiveUser_IsRejectedByStatusMiddleware()
+    {
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken(
+            CustomWebApplicationFactory.TestInactiveUserId,
+            CustomWebApplicationFactory.TestInactiveUserEmail,
+            "Inactive Setup User",
+            CustomWebApplicationFactory.TestTenantId,
+            SystemRole.TenantUser));
+
+        var response = await Client.GetAsync("/api/v1/auth/me");
+        var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("user_inactive", payload.RootElement.GetProperty("errors").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task InactiveTenant_IsRejectedByStatusMiddleware()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var email = $"inactive-tenant-{Guid.NewGuid():N}@test.com";
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            context.Tenants.Add(new Domain.Entities.Tenant
+            {
+                Id = tenantId, Name = "Inactive test tenant", IsActive = false,
+                CreatedVia = CreatedVia.Direct, CreatedAt = DateTime.UtcNow,
+            });
+            await context.SaveChangesAsync();
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                Id = userId, TenantId = tenantId, Email = email, UserName = email,
+                FullName = "Inactive Tenant User", EmailConfirmed = true, IsActive = true,
+                CreatedVia = CreatedVia.Direct, CreatedAt = DateTime.UtcNow,
+            };
+            Assert.True((await manager.CreateAsync(user, "TenantUser123!")).Succeeded);
+        }
+
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken(
+            userId, email, "Inactive Tenant User", tenantId, SystemRole.TenantUser));
+
+        var response = await Client.GetAsync("/api/v1/auth/me");
+        var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("tenant_inactive", payload.RootElement.GetProperty("errors").GetProperty("code").GetString());
     }
 
     // ── Error responses are envelope format ───────────────────────────────────

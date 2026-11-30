@@ -2,7 +2,7 @@ using Application.DTOs.Common;
 
 namespace Application.DTOs.Invitations;
 
-public class AcceptTenantCreationInvitationRequest
+public class AcceptTenantCreationInvitationRequest : IInvitationAcceptanceRequest
 {
     public string Token { get; set; } = default!;
 

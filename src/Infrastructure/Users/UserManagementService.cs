@@ -18,6 +18,7 @@ using Infrastructure.Identity.Entities;
 using Infrastructure.Onboarding;
 using Infrastructure.Persistence;
 using Infrastructure.Persistence.Contexts;
+using Infrastructure.Users;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -338,17 +339,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         await AddressHelper.ApplyUserAddressUpdateAsync(
             _context, user, request.Address, request.ClearAddress);
 
-        if (!string.IsNullOrWhiteSpace(request.Password))
-        {
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var passwordResult = await _userManager.ResetPasswordAsync(user, token, request.Password);
-
-            if (!passwordResult.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    string.Join(", ", passwordResult.Errors.Select(e => e.Description)));
-            }
-        }
+        await UpdatePasswordAsync(user, request.Password);
 
         await UpdateRoleAssignmentAsync(user, request.RoleId);
 
@@ -374,17 +365,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         await AddressHelper.ApplyUserAddressUpdateAsync(
             _context, user, request.Address, request.ClearAddress);
 
-        if (!string.IsNullOrWhiteSpace(request.Password))
-        {
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var passwordResult = await _userManager.ResetPasswordAsync(user, token, request.Password);
-
-            if (!passwordResult.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    string.Join(", ", passwordResult.Errors.Select(e => e.Description)));
-            }
-        }
+        await UpdatePasswordAsync(user, request.Password);
 
         await _userManager.UpdateAsync(user);
 
@@ -702,7 +683,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
 
         using (var dimensionStream = file.OpenReadStream())
         {
-            var (width, height) = ReadImageDimensions(dimensionStream);
+            var (width, height) = AvatarImageDimensions.Read(dimensionStream);
             if (width <= 0 || height <= 0)
                 throw new InvalidOperationException("Could not read image dimensions. Please upload a valid image file.");
             if (width != height)
@@ -734,19 +715,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         ValidateAvatar(file);
 
         var user = await GetCurrentUserEntityAsync();
-        var previousFileId = user.ProfileFileId;
-
-        var uploaded = await _fileService.UploadAsync(file);
-
-        user.ProfileFileId = uploaded.Id;
-        user.UpdatedAt = DateTime.UtcNow;
-        await _userManager.UpdateAsync(user);
-
-        if (previousFileId.HasValue)
-        {
-            try { await _fileService.DeleteAsync(previousFileId.Value); }
-            catch { /* old file already gone - not fatal */ }
-        }
+        await UploadAvatarAsync(user, file);
 
         await LogActivityAsync(ActivityActions.Users.Updated, "Uploaded profile picture.");
 
@@ -774,18 +743,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
             .FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null)
             ?? throw new NotFoundException(UserNotFoundMessage);
 
-        var previousFileId = user.ProfileFileId;
-        var uploaded = await _fileService.UploadAsync(file);
-
-        user.ProfileFileId = uploaded.Id;
-        user.UpdatedAt = DateTime.UtcNow;
-        await _userManager.UpdateAsync(user);
-
-        if (previousFileId.HasValue)
-        {
-            try { await _fileService.DeleteAsync(previousFileId.Value); }
-            catch { /* old file already gone */ }
-        }
+        await UploadAvatarAsync(user, file);
 
         await LogActivityAsync(ActivityActions.Users.Updated, $"Uploaded profile picture for user '{user.Email}'.");
 
@@ -852,114 +810,6 @@ public class UserManagementService : TenantScopedService, IUserManagementService
             ?? throw new NotFoundException(UserNotFoundMessage);
     }
 
-    /// <summary>
-    /// Reads image dimensions from the stream header without decoding pixel data.
-    /// Supports JPEG, PNG, GIF, and WebP (lossy VP8 and lossless VP8L).
-    /// Returns (0, 0) when dimensions cannot be determined.
-    /// </summary>
-    private static (int Width, int Height) ReadImageDimensions(Stream stream)
-    {
-        try
-        {
-            var h = new byte[30];
-            var read = stream.Read(h, 0, h.Length);
-
-            if (read < 12) return (0, 0);
-
-            // PNG: magic \x89PNG\r\n\x1a\n, then IHDR chunk at offset 8 (width at 16, height at 20)
-            if (read >= 24
-                && h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47)
-            {
-                return (ReadInt32BE(h, 16), ReadInt32BE(h, 20));
-            }
-
-            // GIF: GIF87a / GIF89a — logical width at offset 6, height at offset 8 (little-endian)
-            if (read >= 10 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F')
-            {
-                return (ReadUInt16LE(h, 6), ReadUInt16LE(h, 8));
-            }
-
-            // WebP: "RIFF????WEBP VP8 " (lossy) or "RIFF????WEBP VP8L" (lossless)
-            if (read >= 28
-                && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
-                && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P')
-            {
-                // Lossy VP8: chunk id "VP8 ", bitstream start code at h[23..25] = 9D 01 2A
-                if (h[12] == 'V' && h[13] == 'P' && h[14] == '8' && h[15] == ' '
-                    && read >= 30 && h[23] == 0x9D && h[24] == 0x01 && h[25] == 0x2A)
-                {
-                    return ((ReadUInt16LE(h, 26) & 0x3FFF) + 1,
-                            (ReadUInt16LE(h, 28) & 0x3FFF) + 1);
-                }
-
-                // Lossless VP8L: chunk id "VP8L", signature byte 0x2F at h[20]
-                if (h[12] == 'V' && h[13] == 'P' && h[14] == '8' && h[15] == 'L'
-                    && read >= 25 && h[20] == 0x2F)
-                {
-                    // Dimensions packed in 28 bits: width-1 (14 bits) | height-1 (14 bits)
-                    var bits = ReadUInt32LE(h, 21);
-                    return ((int)(bits & 0x3FFF) + 1,
-                            (int)((bits >> 14) & 0x3FFF) + 1);
-                }
-
-                // Extended VP8X: canvas width at byte 24 (3-byte LE, +1), height at 27 (3-byte LE, +1)
-                if (h[12] == 'V' && h[13] == 'P' && h[14] == '8' && h[15] == 'X' && read >= 30)
-                {
-                    var w = ((h[24]) | (h[25] << 8) | (h[26] << 16)) + 1;
-                    var ht = ((h[27]) | (h[28] << 8) | (h[29] << 16)) + 1;
-                    return (w, ht);
-                }
-            }
-
-            // JPEG: FF D8 — scan for SOF (Start of Frame) marker
-            if (read >= 2 && h[0] == 0xFF && h[1] == 0xD8)
-            {
-                return ScanJpegDimensions(stream);
-            }
-        }
-        catch { }
-
-        return (0, 0);
-    }
-
-    private static (int Width, int Height) ScanJpegDimensions(Stream stream)
-    {
-        stream.Seek(2, SeekOrigin.Begin); // skip SOI marker
-        var buf = new byte[7];
-        while (stream.Read(buf, 0, 2) == 2 && buf[0] == 0xFF)
-        {
-            var marker = buf[1];
-
-            // SOF markers: C0–CF except C4 (DHT), C8 (reserved), CC (DAC)
-            if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC)
-            {
-                // Segment layout after FF Cx:
-                // [0-1] 2B length  [2] 1B precision  [3-4] 2B height (BE)  [5-6] 2B width (BE)
-                if (stream.Read(buf, 0, 7) < 7) break;
-                var height = (buf[3] << 8) | buf[4];
-                var width = (buf[5] << 8) | buf[6];
-                return (width, height);
-            }
-
-            // Skip segment body (length includes its own 2 bytes)
-            if (stream.Read(buf, 0, 2) < 2) break;
-            var segLen = (buf[0] << 8) | buf[1];
-            if (segLen < 2) break;
-            stream.Seek(segLen - 2, SeekOrigin.Current);
-        }
-
-        return (0, 0);
-    }
-
-    private static int ReadInt32BE(byte[] b, int offset) =>
-        (b[offset] << 24) | (b[offset + 1] << 16) | (b[offset + 2] << 8) | b[offset + 3];
-
-    private static int ReadUInt16LE(byte[] b, int offset) =>
-        b[offset] | (b[offset + 1] << 8);
-
-    private static uint ReadUInt32LE(byte[] b, int offset) =>
-        (uint)(b[offset] | (b[offset + 1] << 8) | (b[offset + 2] << 16) | (b[offset + 3] << 24));
-
     private async Task<ApplicationUser?> FindManagedUserAsync(string email)
     {
         var normalizedEmail = email.ToUpperInvariant();
@@ -969,6 +819,39 @@ public class UserManagementService : TenantScopedService, IUserManagementService
             .FirstOrDefaultAsync(u =>
                 u.NormalizedEmail == normalizedEmail &&
                 u.TenantId == tenantId);
+    }
+
+    private async Task UpdatePasswordAsync(ApplicationUser user, string? password)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return;
+        }
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, token, password);
+
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join(", ", result.Errors.Select(error => error.Description)));
+        }
+    }
+
+    private async Task UploadAvatarAsync(ApplicationUser user, IFormFile file)
+    {
+        var previousFileId = user.ProfileFileId;
+        var uploaded = await _fileService.UploadAsync(file);
+
+        user.ProfileFileId = uploaded.Id;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userManager.UpdateAsync(user);
+
+        if (previousFileId.HasValue)
+        {
+            try { await _fileService.DeleteAsync(previousFileId.Value); }
+            catch { /* the previous file may already be gone */ }
+        }
     }
 
     private async Task ApplyProfileFileUpdateAsync(
