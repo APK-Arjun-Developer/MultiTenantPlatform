@@ -53,7 +53,7 @@ public sealed class ExceptionHandlingMiddleware
             context.Response.StatusCode = statusCode;
             context.Response.ContentType = MediaTypeNames.Application.Json;
 
-            await context.Response.WriteAsJsonAsync(envelope);
+            await context.Response.WriteAsJsonAsync(envelope, context.RequestAborted);
         }
     }
 

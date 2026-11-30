@@ -32,7 +32,6 @@ public class UserManagementService : TenantScopedService, IUserManagementService
 
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly IActivityLogService _activityLogService;
     private readonly IAppCache _cache;
     private readonly IIdentityRoleService _identityRoleService;
@@ -55,7 +54,6 @@ public class UserManagementService : TenantScopedService, IUserManagementService
     public UserManagementService(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        RoleManager<ApplicationRole> roleManager,
         ICurrentTenantService currentTenantService,
         IActivityLogService activityLogService,
         IAppCache cache,
@@ -70,7 +68,6 @@ public class UserManagementService : TenantScopedService, IUserManagementService
     {
         _context = context;
         _userManager = userManager;
-        _roleManager = roleManager;
         _activityLogService = activityLogService;
         _cache = cache;
         _identityRoleService = identityRoleService;

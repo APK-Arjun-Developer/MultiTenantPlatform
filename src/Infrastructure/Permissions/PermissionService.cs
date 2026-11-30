@@ -49,7 +49,7 @@ public class PermissionService : TenantScopedService, IPermissionService
 
         var items = effectiveFilter.HasValue
             ? catalog.Items.Where(p => p.Scope == effectiveFilter.Value.ToString()).ToList()
-            : (IReadOnlyList<PermissionResponse>)catalog.Items;
+            : catalog.Items;
 
         return BuildResponse(items, groupByModule);
     }

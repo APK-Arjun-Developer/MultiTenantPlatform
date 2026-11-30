@@ -1,4 +1,4 @@
-﻿using Application.Common;
+using Application.Common;
 using Application.DTOs.ActivityLogs;
 using Application.DTOs.Common;
 using Application.DTOs.Roles;
@@ -23,7 +23,6 @@ public class RoleService : TenantScopedService, IRoleService
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly IActivityLogService _activityLogService;
     private readonly IRolePermissionLookup _rolePermissionLookup;
-    private readonly IAppCache _cache;
     private readonly IIdentityRoleService _identityRoleService;
 
     public RoleService(
@@ -32,7 +31,6 @@ public class RoleService : TenantScopedService, IRoleService
         ICurrentTenantService currentTenantService,
         IActivityLogService activityLogService,
         IRolePermissionLookup rolePermissionLookup,
-        IAppCache cache,
         IIdentityRoleService identityRoleService)
         : base(currentTenantService)
     {
@@ -40,7 +38,6 @@ public class RoleService : TenantScopedService, IRoleService
         _roleManager = roleManager;
         _activityLogService = activityLogService;
         _rolePermissionLookup = rolePermissionLookup;
-        _cache = cache;
         _identityRoleService = identityRoleService;
     }
 

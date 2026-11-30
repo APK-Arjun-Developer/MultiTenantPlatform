@@ -112,6 +112,39 @@ public class MiddlewareIntegrationTests : IntegrationTestBase
     // ── Impersonation endpoints are protected ──────────────────────────────────
 
     [Fact]
+    public async Task Impersonation_StartAndStop_UsesSecureSessionCookies()
+    {
+        var login = await Client.PostAsync("/api/v1/auth/login", JsonContent(new
+        {
+            Email = CustomWebApplicationFactory.AdminEmail,
+            Password = CustomWebApplicationFactory.AdminPassword,
+        }));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Client.DefaultRequestHeaders.TryAddWithoutValidation(
+            "X-Tenant-Id", CustomWebApplicationFactory.TestTenantId.ToString());
+
+        var start = await Client.PostAsync("/api/v1/impersonation/start", JsonContent(new
+        {
+            TargetUserId = CustomWebApplicationFactory.TenantUserId,
+        }));
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        AssertSecureCookie(start, "impersonation_restore_token");
+        AssertSecureCookie(start, "access_token");
+
+        var stop = await Client.PostAsync("/api/v1/impersonation/stop", null);
+        Assert.Equal(HttpStatusCode.OK, stop.StatusCode);
+        AssertSecureCookie(stop, "access_token");
+        AssertSecureCookie(stop, "refresh_token");
+    }
+
+    private static void AssertSecureCookie(HttpResponseMessage response, string cookieName)
+    {
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith($"{cookieName}=", StringComparison.Ordinal));
+        Assert.Contains("; secure", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task StartImpersonation_WithoutRefreshToken_Returns400()
     {
         UseAdminAuth();
