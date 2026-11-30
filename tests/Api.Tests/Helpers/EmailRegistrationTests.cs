@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Api.Tests.Helpers;
@@ -40,6 +41,29 @@ public class EmailRegistrationTests
     public void Production_RequiresSmtpHost()
     {
         Assert.Throws<InvalidOperationException>(() => RegisterServices(Environments.Production, null));
+    }
+
+    [Fact]
+    public async Task NonProduction_SuppressesOtpAndBroadcastWithoutLoggingMessageData()
+    {
+        const string recipient = "recipient@example.test";
+        const string fullName = "Example Recipient";
+        const string code = "931572";
+        const string subject = "Private broadcast subject";
+        const string body = "<p>Private broadcast body</p>";
+        var logger = new Mock<ILogger<StubEmailService>>();
+        var sender = new StubEmailService(logger.Object);
+
+        await sender.SendEmailVerificationOtpAsync(recipient, fullName, code);
+        await sender.SendCustomEmailAsync(recipient, subject, body);
+
+        var messages = logger.Invocations.Select(call => $"{call.Arguments[2]}").ToArray();
+        Assert.Equal(
+            [
+                "Email delivery suppressed outside Production for EmailVerificationOtp.",
+                "Email delivery suppressed outside Production for Broadcast.",
+            ],
+            messages);
     }
 
     private static IServiceCollection RegisterServices(string environmentName, string? smtpHost)

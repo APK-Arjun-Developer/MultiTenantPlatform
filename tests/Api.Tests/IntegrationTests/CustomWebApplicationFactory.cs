@@ -23,7 +23,7 @@ using System.Text;
 
 namespace Api.Tests.IntegrationTests;
 
-public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class CustomWebApplicationFactory : WebApplicationFactory<Api.Controllers.AuthController>, IAsyncLifetime
 {
     public const string TestJwtKey = "super-secret-test-jwt-key-at-least-32-chars!!";
     public const string TestJwtIssuer = "TestIssuer";

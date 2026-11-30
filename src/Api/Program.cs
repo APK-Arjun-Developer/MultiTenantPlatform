@@ -263,6 +263,4 @@ await DatabaseInitializer.ApplyMigrationsAndSeedAsync(
     app.Configuration,
     app.Logger);
 
-app.Run();
-
-public partial class Program { }
+await app.RunAsync();
