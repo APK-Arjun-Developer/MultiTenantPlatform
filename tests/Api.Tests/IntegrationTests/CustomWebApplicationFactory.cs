@@ -72,9 +72,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             .AddEntityFrameworkSqlite()
             .BuildServiceProvider();
 
-    // Shared SQLite in-memory connection — must stay open for the lifetime of the factory.
-    private readonly SqliteConnection _sqliteConnection =
-        new("DataSource=:memory:");
+    // Keep the named in-memory database alive while each DbContext owns its own connection.
+    private readonly SqliteConnection _sqliteKeepAlive = new(new SqliteConnectionStringBuilder
+    {
+        DataSource = $"api-tests-{Guid.NewGuid():N}",
+        Mode = SqliteOpenMode.Memory,
+        Cache = SqliteCacheMode.Shared,
+        Pooling = false,
+    }.ToString());
 
     protected override IHost CreateHost(IHostBuilder builder)
     {
@@ -126,18 +131,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             foreach (var d in toRemove)
                 services.Remove(d);
 
-            // Register the open SQLite connection so the same in-memory DB is shared
-            // across scopes for the life of the factory.
-            services.AddSingleton(_sqliteConnection);
-
             // Re-register DbContext using SQLite with a dedicated internal service
             // provider. UseInternalServiceProvider tells EF Core NOT to look at the
             // app's IDatabaseProvider registrations (bypassing the SqlServer vs Sqlite
             // conflict that arises when both providers are in the app's DI container).
-            services.AddDbContext<ApplicationDbContext>((sp, options) =>
+            services.AddDbContext<ApplicationDbContext>(options =>
             {
-                var conn = sp.GetRequiredService<SqliteConnection>();
-                options.UseSqlite(conn)
+                options.UseSqlite(_sqliteKeepAlive.ConnectionString)
                        .UseInternalServiceProvider(_efInternalProvider);
             });
 
@@ -181,7 +181,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     public async Task InitializeAsync()
     {
         // Open the SQLite connection before any scope uses it
-        _sqliteConnection.Open();
+        await _sqliteKeepAlive.OpenAsync();
 
         using var scope = Services.CreateScope();
         var sp = scope.ServiceProvider;
@@ -437,8 +437,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
     public new async Task DisposeAsync()
     {
-        await _sqliteConnection.DisposeAsync();
-        await base.DisposeAsync();
+        try
+        {
+            await base.DisposeAsync();
+        }
+        finally
+        {
+            await _sqliteKeepAlive.DisposeAsync();
+        }
     }
 
     private static async Task CreateUserAsync(
