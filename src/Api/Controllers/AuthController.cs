@@ -147,7 +147,7 @@ public class AuthController : ApiControllerBase
         Response.Cookies.Append("access_token", token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = HttpContext.Request.IsHttps,
+            Secure = true,
             SameSite = SameSiteMode.Lax,
             Expires = expiresAt,
         });
@@ -158,7 +158,7 @@ public class AuthController : ApiControllerBase
         Response.Cookies.Append(RefreshTokenCookieName, token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = HttpContext.Request.IsHttps,
+            Secure = true,
             SameSite = SameSiteMode.Lax,
             Expires = DateTimeOffset.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
         });

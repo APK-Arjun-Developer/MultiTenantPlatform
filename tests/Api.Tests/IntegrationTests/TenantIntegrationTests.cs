@@ -68,6 +68,15 @@ public class TenantIntegrationTests : IntegrationTestBase
     // ── GetById ────────────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task RemoveLogo_UnknownTenant_Returns404()
+    {
+        UseAdminAuth();
+        var response = await Client.DeleteAsync($"/api/v1/tenants/{Guid.NewGuid()}/logo");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task GetById_ExistingTenant_ReturnsOk()
     {
         UseAdminAuth();
@@ -327,5 +336,28 @@ public class TenantIntegrationTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var msg = await ReadEnvelopeMessageAsync(response);
         Assert.Contains("invitation", msg, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task UploadLogo_UnknownTenant_Returns404()
+    {
+        UseAdminAuth();
+        using var content = CreatePngUpload("file", "logo.png");
+        var response = await Client.PostAsync($"/api/v1/tenants/{Guid.NewGuid()}/logo", content);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TenantSettingsLogo_TenantAdminCanUploadAndRemove()
+    {
+        UseTenantAdminAuth();
+        const string endpoint = "/api/v1/tenant-settings/logo";
+        using var content = CreatePngUpload("file", "logo.png");
+        var upload = await Client.PostAsync(endpoint, content);
+        var removal = await Client.DeleteAsync(endpoint);
+
+        Assert.True(upload.IsSuccessStatusCode, await upload.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, removal.StatusCode);
     }
 }

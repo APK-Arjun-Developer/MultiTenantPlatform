@@ -533,59 +533,10 @@ public class TenantService : TenantScopedService, ITenantService
     }
 
     public async Task<TenantResponse> UploadTenantLogoAsync(IFormFile file)
-    {
-        var tenantId = RequireTenantId();
-
-        var tenant = await _context.Tenants
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException(TenantNotFoundMessage);
-
-        var previousFileId = tenant.ProfileFileId;
-        var uploaded = await _fileService.UploadAsync(file);
-
-        tenant.ProfileFileId = uploaded.Id;
-        tenant.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
-
-        _cache.InvalidateTenant(tenant.Id);
-
-        if (previousFileId.HasValue)
-        {
-            try { await _fileService.DeleteAsync(previousFileId.Value); }
-            catch { /* old file already gone */ }
-        }
-
-        await LogActivityAsync(ActivityActions.Tenants.Updated, $"Updated logo for tenant '{tenant.Name}'.");
-
-        var address = await AddressHelper.GetTenantAddressAsync(_context, tenant.Id);
-        return MapToResponse(tenant, address);
-    }
+        => await UploadTenantLogoByIdAsync(RequireTenantId(), file);
 
     public async Task<TenantResponse> RemoveTenantLogoAsync()
-    {
-        var tenantId = RequireTenantId();
-
-        var tenant = await _context.Tenants
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(t => t.Id == tenantId && t.DeletedAt == null)
-            ?? throw new NotFoundException(TenantNotFoundMessage);
-
-        if (tenant.ProfileFileId.HasValue)
-        {
-            try { await _fileService.DeleteAsync(tenant.ProfileFileId.Value); }
-            catch { /* file already gone */ }
-            tenant.ProfileFileId = null;
-            tenant.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
-            _cache.InvalidateTenant(tenant.Id);
-        }
-
-        await LogActivityAsync(ActivityActions.Tenants.Updated, $"Removed logo for tenant '{tenant.Name}'.");
-
-        var address = await AddressHelper.GetTenantAddressAsync(_context, tenant.Id);
-        return MapToResponse(tenant, address);
-    }
+        => await RemoveTenantLogoByIdAsync(RequireTenantId());
 
     public async Task<TenantResponse> UploadTenantLogoByIdAsync(Guid tenantId, IFormFile file)
     {

@@ -34,6 +34,28 @@ public class UsersIntegrationTests : IntegrationTestBase
         Assert.True(items.Count >= 0);
     }
 
+    [Theory]
+    [InlineData("asc")]
+    [InlineData("desc")]
+    public async Task GetAll_SortsByFullNameAndFiltersByCreationSource(string sortOrder)
+    {
+        UseTenantAdminAuth();
+        var response = await Client.GetAsync(
+            $"/api/v1/users?sortBy=fullName&sortOrder={sortOrder}&createdVia=Direct");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var data = await ReadEnvelopeDataAsync<JsonElement>(response);
+        var names = data.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("fullName").GetString()!)
+            .ToArray();
+
+        Assert.NotEmpty(names);
+        var expected = sortOrder == "desc"
+            ? names.OrderDescending(StringComparer.Ordinal)
+            : names.Order(StringComparer.Ordinal);
+        Assert.Equal(expected, names);
+    }
+
     [Fact]
     public async Task GetAll_AsTenantUser_Returns403()
     {
@@ -340,5 +362,18 @@ public class UsersIntegrationTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var msg = await ReadEnvelopeMessageAsync(response);
         Assert.Contains("invitation", msg, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Avatar_UnknownUser_Returns404ForUploadAndRemoval()
+    {
+        UseTenantAdminAuth();
+        var endpoint = $"/api/v1/users/{Guid.NewGuid()}/avatar";
+        using var content = CreatePngUpload("avatar", "avatar.png");
+        var upload = await Client.PostAsync(endpoint, content);
+        var removal = await Client.DeleteAsync(endpoint);
+
+        Assert.Equal(HttpStatusCode.NotFound, upload.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, removal.StatusCode);
     }
 }

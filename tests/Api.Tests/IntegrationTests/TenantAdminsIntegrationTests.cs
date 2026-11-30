@@ -30,6 +30,28 @@ public class TenantAdminsIntegrationTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("asc")]
+    [InlineData("desc")]
+    public async Task GetAll_SortsByFullNameAndFiltersByCreationSource(string sortOrder)
+    {
+        UseAdminAuth();
+        var response = await Client.GetAsync(
+            $"/api/v1/tenant-admins?sortBy=fullName&sortOrder={sortOrder}&createdVia=Direct");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var data = await ReadEnvelopeDataAsync<JsonElement>(response);
+        var names = data.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("fullName").GetString()!)
+            .ToArray();
+
+        Assert.NotEmpty(names);
+        var expected = sortOrder == "desc"
+            ? names.OrderDescending(StringComparer.Ordinal)
+            : names.Order(StringComparer.Ordinal);
+        Assert.Equal(expected, names);
+    }
+
     [Fact]
     public async Task GetAll_AsTenantAdmin_Returns403()
     {

@@ -133,6 +133,8 @@ public class AuthControllerTests : ControllerTestBase
         var setCookieHeader = string.Join("; ", ctx.HttpContext.Response.Headers.SetCookie.ToArray());
         Assert.Contains("access_token", setCookieHeader);
         Assert.Contains("refresh_token", setCookieHeader);
+        Assert.All(ctx.HttpContext.Response.Headers.SetCookie, cookie =>
+            Assert.Contains("; secure", cookie!, StringComparison.OrdinalIgnoreCase));
     }
 
     // ── Refresh ───────────────────────────────────────────────────────────────
