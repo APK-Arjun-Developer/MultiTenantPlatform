@@ -75,6 +75,31 @@ public class AvatarImageDimensionsTests
     }
 
     [Fact]
+    public void Read_JpegWithExcessiveMetadataMarkersStopsAtTheHeaderLimit()
+    {
+        var header = new byte[2 + 4 * 300];
+        header[0] = 0xFF;
+        header[1] = 0xD8;
+        for (var marker = 0; marker < 300; marker++)
+        {
+            var offset = 2 + marker * 4;
+            header[offset] = 0xFF;
+            header[offset + 1] = 0xE0;
+            header[offset + 3] = 0x02;
+        }
+
+        Assert.Equal((0, 0), Read(header));
+    }
+
+    [Fact]
+    public void Read_JpegWithSegmentExtendingPastEndStopsSafely()
+    {
+        var header = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0xFF, 0xFF, 0xAA };
+
+        Assert.Equal((0, 0), Read(header));
+    }
+
+    [Fact]
     public void Read_InvalidOrTooShortHeader_ReturnsUnknownDimensions()
     {
         Assert.Equal((0, 0), Read([0x01, 0x02, 0x03]));

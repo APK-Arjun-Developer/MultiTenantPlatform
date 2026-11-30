@@ -118,7 +118,7 @@ public class PasswordResetServiceTests : IClassFixture<CustomWebApplicationFacto
             new ResetPasswordRequest { Token = "missing", NewPassword = "one", ConfirmPassword = "one" }));
     }
 
-    private async Task<(PasswordResetService Service, ApplicationDbContext Context,
+    private static async Task<(PasswordResetService Service, ApplicationDbContext Context,
         UserManager<ApplicationUser> Manager, ApplicationUser User, List<string> Sent)> ArrangeAsync(
         IServiceScope scope, bool failDelivery = false)
     {

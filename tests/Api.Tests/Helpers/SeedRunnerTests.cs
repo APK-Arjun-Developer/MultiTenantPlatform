@@ -10,6 +10,8 @@ namespace Api.Tests.Helpers;
 
 public class SeedRunnerTests
 {
+    private static readonly string[] ExpectedSeedIds = ["01_Accounts", "02_Permissions"];
+
     [Fact]
     public async Task PendingSeeds_AreOrderedAndExcludeAppliedEntries()
     {
@@ -40,7 +42,7 @@ public class SeedRunnerTests
 
         Assert.Equal(1, first.ApplyCount);
         Assert.Equal(1, second.ApplyCount);
-        Assert.Equal(new[] { "01_Accounts", "02_Permissions" },
+        Assert.Equal(ExpectedSeedIds,
             await context.SeedHistory.OrderBy(history => history.SeedId).Select(history => history.SeedId).ToArrayAsync());
         cache.Verify(value => value.InvalidatePermissionCatalogs(), Times.Once);
 
