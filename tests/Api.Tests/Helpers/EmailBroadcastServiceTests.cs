@@ -45,7 +45,7 @@ public class EmailBroadcastServiceTests
         email.Setup(service => service.SendCustomEmailAsync(
                 It.IsAny<string>(), "Notice", "<p>Update</p>", CancellationToken.None))
             .Returns((string address, string _, string _, CancellationToken _) =>
-                sent.Writer.WriteAsync(address).AsTask());
+                sent.Writer.WriteAsync(address, CancellationToken.None).AsTask());
         var service = CreateService(context, tenant.Object, email.Object);
         var response = await service.BroadcastAsync(new SendEmailBroadcastRequest
         {

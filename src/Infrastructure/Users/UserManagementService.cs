@@ -350,20 +350,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
             }
         }
 
-        if (request.RoleId.HasValue)
-        {
-            var role = await _context.Roles
-                .FirstOrDefaultAsync(r => r.Id == request.RoleId.Value && r.TenantId == user.TenantId)
-                ?? throw new NotFoundException($"Role '{request.RoleId}' was not found for this tenant.");
-
-            var existingAssignments = await _context.Set<IdentityUserRole<Guid>>()
-                .Where(ur => ur.UserId == user.Id)
-                .ToListAsync();
-
-            _context.Set<IdentityUserRole<Guid>>().RemoveRange(existingAssignments);
-
-            await _identityRoleService.AddUserToRoleAsync(user.Id, role.Id);
-        }
+        await UpdateRoleAssignmentAsync(user, request.RoleId);
 
         // UserManager.UpdateAsync internally calls SaveChangesAsync - no second call needed.
         await _userManager.UpdateAsync(user);
@@ -648,20 +635,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         await AddressHelper.ApplyUserAddressUpdateAsync(
             _context, user, request.Address, request.ClearAddress);
 
-        if (request.RoleId.HasValue)
-        {
-            var role = await _context.Roles
-                .FirstOrDefaultAsync(r => r.Id == request.RoleId.Value && r.TenantId == user.TenantId)
-                ?? throw new NotFoundException($"Role '{request.RoleId}' was not found for this tenant.");
-
-            var existingAssignments = await _context.Set<IdentityUserRole<Guid>>()
-                .Where(ur => ur.UserId == user.Id)
-                .ToListAsync();
-
-            _context.Set<IdentityUserRole<Guid>>().RemoveRange(existingAssignments);
-
-            await _identityRoleService.AddUserToRoleAsync(user.Id, role.Id);
-        }
+        await UpdateRoleAssignmentAsync(user, request.RoleId);
 
         await _userManager.UpdateAsync(user);
 
@@ -717,7 +691,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
         await LogActivityAsync(ActivityActions.Users.Deleted, $"Deleted tenant admin '{user.Email}'.");
     }
 
-    public async Task<UserResponse> UploadCurrentUserAvatarAsync(IFormFile file)
+    private static void ValidateAvatar(IFormFile file)
     {
         var extension = Path.GetExtension(file.FileName);
         if (!AvatarExtensions.Contains(extension))
@@ -735,6 +709,29 @@ public class UserManagementService : TenantScopedService, IUserManagementService
                 throw new InvalidOperationException(
                     $"Profile picture must be square ({width}×{height} is not square). Please crop your image before uploading.");
         }
+    }
+
+    private async Task UpdateRoleAssignmentAsync(ApplicationUser user, Guid? roleId)
+    {
+        if (roleId.HasValue)
+        {
+            var role = await _context.Roles
+                .FirstOrDefaultAsync(r => r.Id == roleId.Value && r.TenantId == user.TenantId)
+                ?? throw new NotFoundException($"Role '{roleId}' was not found for this tenant.");
+
+            var existingAssignments = await _context.Set<IdentityUserRole<Guid>>()
+                .Where(ur => ur.UserId == user.Id)
+                .ToListAsync();
+
+            _context.Set<IdentityUserRole<Guid>>().RemoveRange(existingAssignments);
+
+            await _identityRoleService.AddUserToRoleAsync(user.Id, role.Id);
+        }
+    }
+
+    public async Task<UserResponse> UploadCurrentUserAvatarAsync(IFormFile file)
+    {
+        ValidateAvatar(file);
 
         var user = await GetCurrentUserEntityAsync();
         var previousFileId = user.ProfileFileId;
@@ -770,22 +767,7 @@ public class UserManagementService : TenantScopedService, IUserManagementService
 
     public async Task<UserResponse> UploadUserAvatarByIdAsync(Guid userId, IFormFile file)
     {
-        var extension = Path.GetExtension(file.FileName);
-        if (!AvatarExtensions.Contains(extension))
-            throw new InvalidOperationException("Profile picture must be a JPEG, PNG, GIF, or WebP image.");
-
-        if (file.Length > AvatarMaxBytes)
-            throw new InvalidOperationException("Profile picture must be smaller than 5 MB.");
-
-        using (var dimensionStream = file.OpenReadStream())
-        {
-            var (width, height) = ReadImageDimensions(dimensionStream);
-            if (width <= 0 || height <= 0)
-                throw new InvalidOperationException("Could not read image dimensions. Please upload a valid image file.");
-            if (width != height)
-                throw new InvalidOperationException(
-                    $"Profile picture must be square ({width}×{height} is not square). Please crop your image before uploading.");
-        }
+        ValidateAvatar(file);
 
         var user = await _userManager.Users
             .IgnoreQueryFilters()

@@ -192,6 +192,7 @@ public class UsersIntegrationTests : IntegrationTestBase
         {
             Email = CustomWebApplicationFactory.TenantUserEmail,
             FullName = "Updated User Name",
+            RoleId = CustomWebApplicationFactory.TestRoleId,
         };
 
         var response = await Client.PutAsync("/api/v1/users", JsonContent(payload));
@@ -375,5 +376,32 @@ public class UsersIntegrationTests : IntegrationTestBase
 
         Assert.Equal(HttpStatusCode.NotFound, upload.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, removal.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithUnknownRole_Returns404()
+    {
+        UseTenantAdminAuth();
+        var response = await Client.PutAsync("/api/v1/users", JsonContent(new
+        {
+            Email = CustomWebApplicationFactory.TenantUserEmail,
+            FullName = "Unchanged User",
+            RoleId = Guid.NewGuid(),
+        }));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CurrentAvatar_TenantAdminCanUploadAndRemove()
+    {
+        UseTenantAdminAuth();
+        const string endpoint = "/api/v1/users/current/avatar";
+        using var content = CreatePngUpload("avatar", "avatar.png");
+
+        var upload = await Client.PostAsync(endpoint, content);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        var remove = await Client.DeleteAsync(endpoint);
+        Assert.Equal(HttpStatusCode.OK, remove.StatusCode);
     }
 }
