@@ -469,23 +469,8 @@ public class InvitationService : TenantScopedService, IInvitationService
         try
         {
             // TenantAdmin permissions come from SystemRole — no role table entry needed.
-            var user = new ApplicationUser
-            {
-                Id = Guid.NewGuid(),
-                TenantId = invitation.TenantId,
-                SystemRole = SystemRole.TenantAdmin,
-                FullName = request.FullName,
-                Email = invitation.Email,
-                UserName = invitation.Email,
-                NormalizedEmail = invitation.Email.ToUpperInvariant(),
-                NormalizedUserName = invitation.Email.ToUpperInvariant(),
-                EmailConfirmed = true,
-                PhoneNumber = request.Phone,
-                IsActive = true,
-                CreatedVia = CreatedVia.Invitation,
-                PasswordSetAt = DateTime.UtcNow,
-                CreatedAt = DateTime.UtcNow,
-            };
+            var user = CreateInvitedUser(invitation, invitation.TenantId, SystemRole.TenantAdmin,
+                request.FullName, request.Phone);
 
             var result = await _userManager.CreateAsync(user, request.Password);
 
@@ -548,23 +533,8 @@ public class InvitationService : TenantScopedService, IInvitationService
 
             await EnsureRolesExistAsync(roleIds, invitation.TenantId, cancellationToken);
 
-            var user = new ApplicationUser
-            {
-                Id = Guid.NewGuid(),
-                TenantId = invitation.TenantId,
-                SystemRole = SystemRole.TenantUser,
-                FullName = request.FullName,
-                Email = invitation.Email,
-                UserName = invitation.Email,
-                NormalizedEmail = invitation.Email.ToUpperInvariant(),
-                NormalizedUserName = invitation.Email.ToUpperInvariant(),
-                EmailConfirmed = true,
-                PhoneNumber = request.Phone,
-                IsActive = true,
-                CreatedVia = CreatedVia.Invitation,
-                PasswordSetAt = DateTime.UtcNow,
-                CreatedAt = DateTime.UtcNow,
-            };
+            var user = CreateInvitedUser(invitation, invitation.TenantId, SystemRole.TenantUser,
+                request.FullName, request.Phone);
 
             var result = await _userManager.CreateAsync(user, request.Password);
 
@@ -663,23 +633,8 @@ public class InvitationService : TenantScopedService, IInvitationService
                 await _context.SaveChangesAsync(cancellationToken);
             }
 
-            var user = new ApplicationUser
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenant.Id,
-                SystemRole = SystemRole.TenantAdmin,
-                FullName = request.FullName,
-                Email = invitation.Email,
-                UserName = invitation.Email,
-                NormalizedEmail = invitation.Email.ToUpperInvariant(),
-                NormalizedUserName = invitation.Email.ToUpperInvariant(),
-                EmailConfirmed = true,
-                PhoneNumber = request.Phone,
-                IsActive = true,
-                CreatedVia = CreatedVia.Invitation,
-                PasswordSetAt = DateTime.UtcNow,
-                CreatedAt = DateTime.UtcNow,
-            };
+            var user = CreateInvitedUser(invitation, tenant.Id, SystemRole.TenantAdmin,
+                request.FullName, request.Phone);
 
             var result = await _userManager.CreateAsync(user, request.Password);
 
@@ -726,6 +681,30 @@ public class InvitationService : TenantScopedService, IInvitationService
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static ApplicationUser CreateInvitedUser(
+        Invitation invitation,
+        Guid tenantId,
+        SystemRole systemRole,
+        string fullName,
+        string? phone) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            SystemRole = systemRole,
+            FullName = fullName,
+            Email = invitation.Email,
+            UserName = invitation.Email,
+            NormalizedEmail = invitation.Email.ToUpperInvariant(),
+            NormalizedUserName = invitation.Email.ToUpperInvariant(),
+            EmailConfirmed = true,
+            PhoneNumber = phone,
+            IsActive = true,
+            CreatedVia = CreatedVia.Invitation,
+            PasswordSetAt = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow,
+        };
 
     private async Task<(Invitation Record, string RawToken)> CreateInvitationAsync(
         Guid tenantId,

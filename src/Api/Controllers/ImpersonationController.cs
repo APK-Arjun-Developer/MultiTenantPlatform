@@ -43,7 +43,7 @@ public class ImpersonationController : ApiControllerBase
         Response.Cookies.Append("impersonation_restore_token", restoreToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = HttpContext.Request.IsHttps,
+            Secure = true,
             SameSite = SameSiteMode.Lax,
             Expires = DateTimeOffset.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
         });
@@ -75,7 +75,7 @@ public class ImpersonationController : ApiControllerBase
         Response.Cookies.Append("access_token", token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = HttpContext.Request.IsHttps,
+            Secure = true,
             SameSite = SameSiteMode.Lax,
             Expires = expiresAt,
         });
@@ -86,7 +86,7 @@ public class ImpersonationController : ApiControllerBase
         Response.Cookies.Append("refresh_token", token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = HttpContext.Request.IsHttps,
+            Secure = true,
             SameSite = SameSiteMode.Lax,
             Expires = DateTimeOffset.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
         });

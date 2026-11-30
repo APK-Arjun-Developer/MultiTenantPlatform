@@ -6,7 +6,7 @@ namespace Application.DTOs.Invitations;
 /// Completes a TenantAdmin invitation. Invited user supplies full profile +
 /// company information and chooses a password.
 /// </summary>
-public class AcceptTenantAdminInvitationRequest
+public class AcceptTenantAdminInvitationRequest : IInvitationAcceptanceRequest
 {
     public string Token { get; set; } = default!;
 
@@ -32,4 +32,13 @@ public class CompanyInfo
     public string? Website { get; set; }
 
     public string? Industry { get; set; }
+}
+
+public interface IInvitationAcceptanceRequest
+{
+    string Token { get; }
+    string FullName { get; }
+    string? Phone { get; }
+    string Password { get; }
+    string ConfirmPassword { get; }
 }

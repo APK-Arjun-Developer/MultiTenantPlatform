@@ -47,6 +47,7 @@ jobs:
             "/d:sonar.token=$token"
             "/d:sonar.cs.opencover.reportsPaths=TestResults/**/coverage.opencover.xml"
             "/d:sonar.coverageReportPaths=TestResults/powershell-coverage.xml"
+            "/d:sonar.javascript.lcov.reportPaths=$((Join-Path (Get-Location).Path 'TestResults/swagger-coverage.lcov').Replace('\', '/'))"
             "/d:sonar.qualitygate.wait=true"
           )
           dotnet sonarscanner begin @scannerArgs
@@ -106,6 +107,27 @@ jobs:
           $report.Save((Join-Path $results 'powershell-coverage.xml'))
           # Expected failures above set LASTEXITCODE, which the Actions shell propagates.
           $global:LASTEXITCODE = 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+      - name: Test Swagger authentication and collect JavaScript coverage
+        run: >
+          node --test --experimental-test-coverage
+          --test-coverage-include=src/Api/wwwroot/swagger-ui/swagger-auto-auth.js
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=TestResults/swagger-coverage.lcov
+          tests/Api.Tests/Swagger/swagger-auto-auth.test.mjs
+      - name: Verify and normalize the Swagger coverage report
+        shell: pwsh
+        run: |
+          $report = (Resolve-Path -LiteralPath TestResults/swagger-coverage.lcov).Path
+          $source = (Resolve-Path -LiteralPath src/Api/wwwroot/swagger-ui/swagger-auto-auth.js).Path.Replace('\', '/')
+          $coverage = [IO.File]::ReadAllText($report)
+          if ($coverage -notmatch '(?m)^SF:.*swagger-auto-auth\.js\r?$' -or $coverage -notmatch '(?m)^LH:[1-9]') {
+            throw 'The Swagger LCOV report is missing recorded coverage.'
+          }
+          $coverage = $coverage -replace '(?m)^SF:[^\r\n]+', "SF:$source"
+          [IO.File]::WriteAllText($report, $coverage)
       - name: Submit analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

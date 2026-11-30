@@ -10,7 +10,7 @@
 
     function getUrl(args) {
         const target = args[0];
-        return (typeof target === "string" ? target : (target && target.url) || "").toLowerCase();
+        return (typeof target === "string" ? target : target?.url || "").toLowerCase();
     }
 
     function getTokens(body) {
@@ -40,7 +40,7 @@
     }
 
     function applyBearer(token) {
-        if (!token || !window.ui || !window.ui.preauthorizeApiKey) {
+        if (!token || !window.ui?.preauthorizeApiKey) {
             return;
         }
 
@@ -52,7 +52,7 @@
             return;
         }
 
-        if (window.ui.authActions && window.ui.authActions.logout) {
+        if (window.ui.authActions?.logout) {
             window.ui.authActions.logout();
             return;
         }
@@ -100,7 +100,7 @@
         }
 
         const init = args[1];
-        if (!init || !init.body || typeof init.body !== "string") {
+        if (!init?.body || typeof init.body !== "string") {
             return args;
         }
 
@@ -108,9 +108,11 @@
             const body = JSON.parse(init.body);
             if (!body.refreshToken && !body.RefreshToken) {
                 body.refreshToken = stored;
-                args[1] = Object.assign({}, init, { body: JSON.stringify(body) });
+                args[1] = { ...init, body: JSON.stringify(body) };
             }
-        } catch (e) { }
+        } catch {
+            // Forward the original request when its body cannot be patched as JSON.
+        }
 
         return args;
     }

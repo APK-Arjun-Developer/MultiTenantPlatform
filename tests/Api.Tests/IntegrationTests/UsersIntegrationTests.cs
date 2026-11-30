@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests.IntegrationTests;
 
@@ -192,6 +193,7 @@ public class UsersIntegrationTests : IntegrationTestBase
         {
             Email = CustomWebApplicationFactory.TenantUserEmail,
             FullName = "Updated User Name",
+            RoleId = CustomWebApplicationFactory.TestRoleId,
         };
 
         var response = await Client.PutAsync("/api/v1/users", JsonContent(payload));
@@ -375,5 +377,78 @@ public class UsersIntegrationTests : IntegrationTestBase
 
         Assert.Equal(HttpStatusCode.NotFound, upload.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, removal.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithUnknownRole_Returns404()
+    {
+        UseTenantAdminAuth();
+        var response = await Client.PutAsync("/api/v1/users", JsonContent(new
+        {
+            Email = CustomWebApplicationFactory.TenantUserEmail,
+            FullName = "Unchanged User",
+            RoleId = Guid.NewGuid(),
+        }));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CurrentAvatar_TenantAdminCanUploadAndRemove()
+    {
+        UseTenantAdminAuth();
+        const string endpoint = "/api/v1/users/current/avatar";
+        using var content = CreatePngUpload("avatar", "avatar.png");
+
+        var upload = await Client.PostAsync(endpoint, content);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        var remove = await Client.DeleteAsync(endpoint);
+        Assert.Equal(HttpStatusCode.OK, remove.StatusCode);
+    }
+
+    [Fact]
+    public async Task UserAvatar_TenantAdminCanUploadAndRemoveByUserId()
+    {
+        UseTenantAdminAuth();
+        var endpoint = $"/api/v1/users/{CustomWebApplicationFactory.TenantUserId}/avatar";
+        using var content = CreatePngUpload("avatar", "user-avatar.png");
+
+        var upload = await Client.PostAsync(endpoint, content);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        var get = await Client.GetAsync(endpoint);
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        Assert.Equal("image/webp", get.Content.Headers.ContentType?.MediaType);
+        var remove = await Client.DeleteAsync(endpoint);
+        Assert.Equal(HttpStatusCode.OK, remove.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithNewPassword_ChangesPasswordForManagedUser()
+    {
+        UseTenantAdminAuth();
+        var email = $"password-update-{Guid.NewGuid():N}@test.com";
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Infrastructure.Identity.Entities.ApplicationUser>>();
+            var user = new Infrastructure.Identity.Entities.ApplicationUser
+            {
+                Id = Guid.NewGuid(), TenantId = CustomWebApplicationFactory.TestTenantId,
+                Email = email, UserName = email, FullName = "Password Update User",
+                EmailConfirmed = true, IsActive = true,
+            };
+            Assert.True((await manager.CreateAsync(user, "OldPass123!")).Succeeded);
+        }
+
+        var response = await Client.PutAsync("/api/v1/users", JsonContent(new
+        {
+            Email = email, FullName = "Password Updated User", Password = "NewPass123!",
+        }));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var verificationScope = Factory.Services.CreateScope();
+        var userManager = verificationScope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Infrastructure.Identity.Entities.ApplicationUser>>();
+        var updated = await userManager.FindByEmailAsync(email);
+        Assert.NotNull(updated);
+        Assert.True(await userManager.CheckPasswordAsync(updated, "NewPass123!"));
     }
 }

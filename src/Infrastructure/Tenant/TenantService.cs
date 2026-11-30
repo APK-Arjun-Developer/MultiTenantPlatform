@@ -242,19 +242,7 @@ public class TenantService : TenantScopedService, ITenantService
 
         await LogActivityAsync(ActivityActions.Tenants.Updated, $"Updated tenant '{tenant.Name}'.");
 
-        var address = await AddressHelper.GetTenantAddressAsync(_context, tenant.Id);
-
-        var adminEmail = await _context.Users
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(u => u.TenantId == tenant.Id
-                        && u.SystemRole == SystemRole.TenantAdmin
-                        && u.DeletedAt == null)
-            .OrderBy(u => u.CreatedAt)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync();
-
-        return MapToResponse(tenant, address, adminEmail);
+        return await MapToResponseAsync(tenant, includeAdminEmail: true);
     }
 
     public async Task<TenantResponse> UpdateCurrentTenantAddressAsync(UpdateCurrentTenantAddressRequest request)
@@ -305,19 +293,7 @@ public class TenantService : TenantScopedService, ITenantService
 
         await LogActivityAsync(ActivityActions.Tenants.Updated, $"Updated tenant settings for '{tenant.Name}'.");
 
-        var address = await AddressHelper.GetTenantAddressAsync(_context, tenant.Id);
-
-        var adminEmail = await _context.Users
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(u => u.TenantId == tenant.Id
-                        && u.SystemRole == SystemRole.TenantAdmin
-                        && u.DeletedAt == null)
-            .OrderBy(u => u.CreatedAt)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync();
-
-        return MapToResponse(tenant, address, adminEmail);
+        return await MapToResponseAsync(tenant, includeAdminEmail: true);
     }
 
     public async Task DeleteAsync(DeleteTenantRequest request)
@@ -642,6 +618,29 @@ public class TenantService : TenantScopedService, ITenantService
                 CanAccessAdvancedRoles = features.CanAccessAdvancedRoles,
             },
         };
+    }
+
+    private async Task<TenantResponse> MapToResponseAsync(
+        Domain.Entities.Tenant tenant,
+        bool includeAdminEmail)
+    {
+        var address = await AddressHelper.GetTenantAddressAsync(_context, tenant.Id);
+        string? adminEmail = null;
+
+        if (includeAdminEmail)
+        {
+            adminEmail = await _context.Users
+                .AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(user => user.TenantId == tenant.Id
+                               && user.SystemRole == SystemRole.TenantAdmin
+                               && user.DeletedAt == null)
+                .OrderBy(user => user.CreatedAt)
+                .Select(user => user.Email)
+                .FirstOrDefaultAsync();
+        }
+
+        return MapToResponse(tenant, address, adminEmail);
     }
 
     private async Task LogActivityAsync(string action, string description, Guid? tenantId = null)

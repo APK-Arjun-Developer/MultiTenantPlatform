@@ -1,5 +1,12 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
+using Domain.Enums;
+using Infrastructure.Identity.Entities;
+using Infrastructure.Persistence.Contexts;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests.IntegrationTests;
 
@@ -68,6 +75,58 @@ public class MiddlewareIntegrationTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    [Fact]
+    public async Task InactiveUser_IsRejectedByStatusMiddleware()
+    {
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken(
+            CustomWebApplicationFactory.TestInactiveUserId,
+            CustomWebApplicationFactory.TestInactiveUserEmail,
+            "Inactive Setup User",
+            CustomWebApplicationFactory.TestTenantId,
+            SystemRole.TenantUser));
+
+        var response = await Client.GetAsync("/api/v1/auth/me");
+        var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("user_inactive", payload.RootElement.GetProperty("errors").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task InactiveTenant_IsRejectedByStatusMiddleware()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var email = $"inactive-tenant-{Guid.NewGuid():N}@test.com";
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            context.Tenants.Add(new Domain.Entities.Tenant
+            {
+                Id = tenantId, Name = "Inactive test tenant", IsActive = false,
+                CreatedVia = CreatedVia.Direct, CreatedAt = DateTime.UtcNow,
+            });
+            await context.SaveChangesAsync();
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                Id = userId, TenantId = tenantId, Email = email, UserName = email,
+                FullName = "Inactive Tenant User", EmailConfirmed = true, IsActive = true,
+                CreatedVia = CreatedVia.Direct, CreatedAt = DateTime.UtcNow,
+            };
+            Assert.True((await manager.CreateAsync(user, "TenantUser123!")).Succeeded);
+        }
+
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken(
+            userId, email, "Inactive Tenant User", tenantId, SystemRole.TenantUser));
+
+        var response = await Client.GetAsync("/api/v1/auth/me");
+        var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("tenant_inactive", payload.RootElement.GetProperty("errors").GetProperty("code").GetString());
+    }
+
     // ── Error responses are envelope format ───────────────────────────────────
 
     [Fact]
@@ -110,6 +169,39 @@ public class MiddlewareIntegrationTests : IntegrationTestBase
     }
 
     // ── Impersonation endpoints are protected ──────────────────────────────────
+
+    [Fact]
+    public async Task Impersonation_StartAndStop_UsesSecureSessionCookies()
+    {
+        var login = await Client.PostAsync("/api/v1/auth/login", JsonContent(new
+        {
+            Email = CustomWebApplicationFactory.AdminEmail,
+            Password = CustomWebApplicationFactory.AdminPassword,
+        }));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Client.DefaultRequestHeaders.TryAddWithoutValidation(
+            "X-Tenant-Id", CustomWebApplicationFactory.TestTenantId.ToString());
+
+        var start = await Client.PostAsync("/api/v1/impersonation/start", JsonContent(new
+        {
+            TargetUserId = CustomWebApplicationFactory.TenantUserId,
+        }));
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        AssertSecureCookie(start, "impersonation_restore_token");
+        AssertSecureCookie(start, "access_token");
+
+        var stop = await Client.PostAsync("/api/v1/impersonation/stop", null);
+        Assert.Equal(HttpStatusCode.OK, stop.StatusCode);
+        AssertSecureCookie(stop, "access_token");
+        AssertSecureCookie(stop, "refresh_token");
+    }
+
+    private static void AssertSecureCookie(HttpResponseMessage response, string cookieName)
+    {
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith($"{cookieName}=", StringComparison.Ordinal));
+        Assert.Contains("; secure", cookie, StringComparison.OrdinalIgnoreCase);
+    }
 
     [Fact]
     public async Task StartImpersonation_WithoutRefreshToken_Returns400()
