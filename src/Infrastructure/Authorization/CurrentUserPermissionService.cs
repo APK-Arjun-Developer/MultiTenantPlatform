@@ -74,10 +74,10 @@ public class CurrentUserPermissionService : ICurrentUserPermissionService
         {
             var allPermissions = await _cache.GetOrCreateAsync(
                 CacheKeys.PermissionNamesSystem,
-                async _ => await _context.Permissions
+                async cancellationToken => await _context.Permissions
                     .AsNoTracking()
                     .Select(p => p.Name)
-                    .ToListAsync(),
+                    .ToListAsync(cancellationToken),
                 TimeSpan.FromMinutes(_cacheOptions.PermissionCatalogMinutes));
 
             CachePermissions(httpContext, allPermissions);

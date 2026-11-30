@@ -23,12 +23,26 @@ public abstract class IntegrationTestBase : IClassFixture<CustomWebApplicationFa
         Factory = factory;
         Client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
         {
+            BaseAddress = new Uri("https://localhost"),
             AllowAutoRedirect = false,
             HandleCookies = true,
         });
     }
 
     // ── JWT helpers ────────────────────────────────────────────────────────────
+
+    protected static MultipartFormDataContent CreatePngUpload(string fieldName, string fileName)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(16, 16);
+        bitmap.Erase(SkiaSharp.SKColors.Blue);
+        using var encoded = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+
+        var file = new ByteArrayContent(encoded.ToArray());
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        var content = new MultipartFormDataContent();
+        content.Add(file, fieldName, fileName);
+        return content;
+    }
 
     protected static string GenerateToken(
         Guid userId,

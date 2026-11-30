@@ -7,15 +7,14 @@ public class LocalFileStorageService : IFileStorageService
 {
     public const string StorageTypeName = "Local";
 
-    private readonly FileStorageSettings _settings;
     private readonly string _rootPath;
 
     public LocalFileStorageService(IOptions<FileStorageSettings> settings)
     {
-        _settings = settings.Value;
-        _rootPath = Path.IsPathRooted(_settings.BasePath)
-            ? _settings.BasePath
-            : Path.Combine(Directory.GetCurrentDirectory(), _settings.BasePath);
+        var storageSettings = settings.Value;
+        _rootPath = Path.IsPathRooted(storageSettings.BasePath)
+            ? storageSettings.BasePath
+            : Path.Combine(Directory.GetCurrentDirectory(), storageSettings.BasePath);
         Directory.CreateDirectory(_rootPath);
     }
 
