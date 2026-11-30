@@ -61,28 +61,25 @@ public static class DependencyInjection
         IConfiguration configuration,
         IWebHostEnvironment environment)
     {
-        services.Configure<SmtpSettings>(configuration.GetSection(SmtpSettings.SectionName));
-
-        var host = configuration[$"{SmtpSettings.SectionName}:Host"];
-
-        if (string.IsNullOrWhiteSpace(host))
+        if (!environment.IsProduction())
         {
-            if (!environment.IsDevelopment())
-            {
-                throw new InvalidOperationException(
-                    $"Email:Host is required in non-Development environments. " +
-                    $"Set it via environment variable Email__Host or a secrets manager.");
-            }
-
-            // No SMTP configured in Development — log emails to Serilog instead.
             services.AddScoped<IEmailService, StubEmailService>();
-        }
-        else
-        {
-            services.AddScoped<IEmailService, SmtpEmailService>();
+            return services;
         }
 
-        services.AddSingleton<SmtpHealthCheck>();
+        var section = configuration.GetSection(SmtpSettings.SectionName);
+        if (string.IsNullOrWhiteSpace(section[nameof(SmtpSettings.Host)]))
+        {
+            throw new InvalidOperationException(
+                "Email:Host is required in Production. Set it via environment variable Email__Host or a secrets manager.");
+        }
+
+        services.Configure<SmtpSettings>(section);
+        services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddHealthChecks().AddCheck<SmtpHealthCheck>(
+            "email",
+            failureStatus: HealthStatus.Degraded,
+            tags: ["email"]);
 
         return services;
     }

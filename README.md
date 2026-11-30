@@ -9,6 +9,7 @@
 | [docs/PROJECT.md](docs/PROJECT.md) | Architecture, auth model, tenant isolation, data model, migrations & seeds |
 | [docs/API.md](docs/API.md) | v1 endpoints, envelope, login, email verification, invitations, profiles, addresses, reports, dashboard, subscriptions, tenant settings, tenant config, email broadcast, impersonation, activity logs |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | GitHub Actions → MonsterASP.NET (FTP) production deploy |
+| [docs/VALIDATION.md](docs/VALIDATION.md) | Local checks, pull-request CI, and SonarQube Cloud setup |
 
 ## How it works (workflow)
 
@@ -45,7 +46,7 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost\
 
 Or rely on [appsettings.Development.json](src/Api/appsettings.Development.json) for local SQL/JWT (dev only).
 
-In Development, `Features:RequireEmailVerification` is `false` — newly created users can log in immediately without completing email verification. Set it to `true` (the production default) to test the OTP flow.
+In Development, `Features:RequireEmailVerification` is `false` — newly created users can log in immediately without completing email verification. SMTP delivery and its health check run only in Production. Development and other environments suppress outbound messages even when SMTP settings are present. Local logs record the message type without recipients, OTPs, or links.
 
 ### 2. Run the API
 

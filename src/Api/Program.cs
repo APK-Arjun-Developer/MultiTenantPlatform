@@ -150,12 +150,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<Infrastructure.Persistence.Contexts.ApplicationDbContext>(
         name: "database",
-        failureStatus: HealthStatus.Unhealthy)
-    .Add(new HealthCheckRegistration(
-        "email",
-        sp => sp.GetRequiredService<Infrastructure.Email.SmtpHealthCheck>(),
-        failureStatus: HealthStatus.Degraded,
-        tags: ["email"]));
+        failureStatus: HealthStatus.Unhealthy);
 
 // ── OpenAPI / Swagger ─────────────────────────────────────────────────────────
 builder.Services.AddEndpointsApiExplorer();
@@ -269,3 +264,5 @@ await DatabaseInitializer.ApplyMigrationsAndSeedAsync(
     app.Logger);
 
 app.Run();
+
+public partial class Program { }
