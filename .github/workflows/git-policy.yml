@@ -29,6 +29,6 @@ jobs:
             [[ -n "$subject" || -n "$subjects" ]] || continue
             case "$subject" in
               "Revert "*) continue ;;
+              *) bash scripts/check-git-policy.sh commit "$subject" ;;
             esac
-            bash scripts/check-git-policy.sh commit "$subject"
           done <<< "$subjects"

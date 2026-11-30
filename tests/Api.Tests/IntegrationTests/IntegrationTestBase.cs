@@ -30,7 +30,7 @@ public abstract class IntegrationTestBase : IClassFixture<CustomWebApplicationFa
 
     // ── JWT helpers ────────────────────────────────────────────────────────────
 
-    protected string GenerateToken(
+    protected static string GenerateToken(
         Guid userId,
         string email,
         string fullName,
@@ -75,21 +75,21 @@ public abstract class IntegrationTestBase : IClassFixture<CustomWebApplicationFa
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    protected string AdminToken() => GenerateToken(
+    protected static string AdminToken() => GenerateToken(
         CustomWebApplicationFactory.AdminUserId,
         CustomWebApplicationFactory.AdminEmail,
         "Test Admin",
         Guid.Empty,
         SystemRole.SystemAdmin);
 
-    protected string TenantAdminToken() => GenerateToken(
+    protected static string TenantAdminToken() => GenerateToken(
         CustomWebApplicationFactory.TenantAdminId,
         CustomWebApplicationFactory.TenantAdminEmail,
         "Test Tenant Admin",
         CustomWebApplicationFactory.TestTenantId,
         SystemRole.TenantAdmin);
 
-    protected string TenantUserToken() => GenerateToken(
+    protected static string TenantUserToken() => GenerateToken(
         CustomWebApplicationFactory.TenantUserId,
         CustomWebApplicationFactory.TenantUserEmail,
         "Test Tenant User",
@@ -126,7 +126,7 @@ public abstract class IntegrationTestBase : IClassFixture<CustomWebApplicationFa
 
     // ── Response helpers ───────────────────────────────────────────────────────
 
-    protected async Task<T?> ReadEnvelopeDataAsync<T>(HttpResponseMessage response)
+    protected static async Task<T?> ReadEnvelopeDataAsync<T>(HttpResponseMessage response)
     {
         var json = await response.Content.ReadAsStringAsync();
         var doc = JsonDocument.Parse(json);
@@ -135,7 +135,7 @@ public abstract class IntegrationTestBase : IClassFixture<CustomWebApplicationFa
         return JsonSerializer.Deserialize<T>(data.GetRawText(), JsonOptions);
     }
 
-    protected async Task<string?> ReadEnvelopeMessageAsync(HttpResponseMessage response)
+    protected static async Task<string?> ReadEnvelopeMessageAsync(HttpResponseMessage response)
     {
         var json = await response.Content.ReadAsStringAsync();
         var doc = JsonDocument.Parse(json);

@@ -162,8 +162,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Api.Controllers
             // tests that hit auth endpoints in quick succession don't get 429 responses.
             // Remove ALL IConfigureOptions<RateLimiterOptions> registered by the app
             // then re-add a single permissive policy.
-            services.RemoveAll(typeof(IConfigureOptions<RateLimiterOptions>));
-            services.RemoveAll(typeof(IPostConfigureOptions<RateLimiterOptions>));
+            services.RemoveAll<IConfigureOptions<RateLimiterOptions>>();
+            services.RemoveAll<IPostConfigureOptions<RateLimiterOptions>>();
             services.Configure<RateLimiterOptions>(options =>
             {
                 options.RejectionStatusCode = 429;

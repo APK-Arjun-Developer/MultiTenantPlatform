@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Infrastructure.Email;
 
 /// <summary>Suppresses outbound email outside Production.</summary>
-public sealed class StubEmailService : IEmailService
+public sealed partial class StubEmailService : IEmailService
 {
     private readonly ILogger<StubEmailService> _logger;
 
@@ -55,7 +55,10 @@ public sealed class StubEmailService : IEmailService
 
     private Task Suppress(string messageType)
     {
-        _logger.LogInformation("Email delivery suppressed outside Production for {MessageType}.", messageType);
+        LogSuppressed(_logger, messageType);
         return Task.CompletedTask;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Email delivery suppressed outside Production for {MessageType}.")]
+    private static partial void LogSuppressed(ILogger logger, string messageType);
 }

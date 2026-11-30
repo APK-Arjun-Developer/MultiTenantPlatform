@@ -46,6 +46,7 @@ jobs:
             "/d:sonar.host.url=https://sonarcloud.io"
             "/d:sonar.token=$token"
             "/d:sonar.cs.opencover.reportsPaths=TestResults/**/coverage.opencover.xml"
+            "/d:sonar.coverageReportPaths=TestResults/powershell-coverage.xml"
             "/d:sonar.qualitygate.wait=true"
           )
           dotnet sonarscanner begin @scannerArgs
@@ -54,6 +55,55 @@ jobs:
           }
       - run: dotnet build MultiTenantPlatform.slnx -c Release --no-incremental
       - run: dotnet test MultiTenantPlatform.slnx -c Release --no-build --results-directory TestResults --collect "XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+      - name: Test validation script and collect PowerShell coverage
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path
+          $script = Join-Path $root 'scripts/validate.ps1'
+          $results = Join-Path $root 'TestResults'
+          $commands = @('restore', 'format', 'test')
+          $calls = [System.Collections.Generic.List[string]]::new()
+          function dotnet {
+            if ((Get-Location).Path -ne $root) {
+              throw 'Validation must run .NET commands from the repository root.'
+            }
+            $calls.Add($args[0])
+            $global:LASTEXITCODE = if ($args[0] -eq $failure) { 17 } else { 0 }
+          }
+
+          $source = Get-Content -LiteralPath $script
+          $lines = (1..$source.Count) | Where-Object {
+            $source[$_ - 1].Trim() -notmatch '^(?:#.*|[{}]?)$'
+          }
+          $breakpoints = Set-PSBreakpoint -Script $script -Line $lines -Action {}
+          Push-Location -LiteralPath $results
+          try {
+            foreach ($failure in @('', 'restore', 'format', 'test')) {
+              $calls.Clear()
+              $global:LASTEXITCODE = 0
+              & $script
+              $exitCode = $LASTEXITCODE
+              $expectedCalls = if ($failure) { $commands[0..($commands.IndexOf($failure))] } else { $commands }
+              $expectedExit = if ($failure) { 17 } else { 0 }
+              if ($exitCode -ne $expectedExit -or ($calls -join ',') -ne ($expectedCalls -join ',') -or
+                  (Get-Location).Path -ne $results) {
+                throw "Unexpected validation behavior for failure point '$failure'."
+              }
+            }
+          }
+          finally {
+            Pop-Location
+            $breakpoints | Remove-PSBreakpoint
+          }
+
+          $report = [xml]'<coverage version="1"><file path="scripts/validate.ps1" /></coverage>'
+          foreach ($breakpoint in $breakpoints) {
+            $line = $report.CreateElement('lineToCover')
+            $line.SetAttribute('lineNumber', [string]$breakpoint.Line)
+            $line.SetAttribute('covered', [Xml.XmlConvert]::ToString($breakpoint.HitCount -gt 0))
+            $null = $report.coverage.file.AppendChild($line)
+          }
+          $report.Save((Join-Path $results 'powershell-coverage.xml'))
       - name: Submit analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

@@ -52,12 +52,14 @@ public class EmailRegistrationTests
         const string subject = "Private broadcast subject";
         const string body = "<p>Private broadcast body</p>";
         var logger = new Mock<ILogger<StubEmailService>>();
+        logger.Setup(value => value.IsEnabled(LogLevel.Information)).Returns(true);
         var sender = new StubEmailService(logger.Object);
 
         await sender.SendEmailVerificationOtpAsync(recipient, fullName, code);
         await sender.SendCustomEmailAsync(recipient, subject, body);
 
-        var messages = logger.Invocations.Select(call => $"{call.Arguments[2]}").ToArray();
+        var messages = logger.Invocations.Where(call => call.Method.Name == nameof(ILogger.Log))
+            .Select(call => $"{call.Arguments[2]}").ToArray();
         Assert.Equal(
             [
                 "Email delivery suppressed outside Production for EmailVerificationOtp.",

@@ -48,7 +48,7 @@ public abstract class ControllerTestBase
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
         var httpContext = new DefaultHttpContext { User = principal };
-        httpContext.Request.Headers["Cookie"] = $"{cookieName}={cookieValue}";
+        httpContext.Request.Headers.Cookie = $"{cookieName}={cookieValue}";
         return new ControllerContext { HttpContext = httpContext };
     }
 

@@ -130,7 +130,7 @@ public class AuthControllerTests : ControllerTestBase
         var ctx = BuildContext();
         await Build(ctx).Login(new LoginRequest { Email = "user@example.com", Password = "P@ssw0rd!" });
 
-        var setCookieHeader = string.Join("; ", ctx.HttpContext.Response.Headers["Set-Cookie"].ToArray());
+        var setCookieHeader = string.Join("; ", ctx.HttpContext.Response.Headers.SetCookie.ToArray());
         Assert.Contains("access_token", setCookieHeader);
         Assert.Contains("refresh_token", setCookieHeader);
     }
