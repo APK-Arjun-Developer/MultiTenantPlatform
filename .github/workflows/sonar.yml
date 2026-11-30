@@ -104,6 +104,8 @@ jobs:
             $null = $report.coverage.file.AppendChild($line)
           }
           $report.Save((Join-Path $results 'powershell-coverage.xml'))
+          # Expected failures above set LASTEXITCODE, which the Actions shell propagates.
+          $global:LASTEXITCODE = 0
       - name: Submit analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
